@@ -1,0 +1,582 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>LegalEase AI - Your AI-Powered Legal Assistant</title>
+    
+    <!-- Preconnect to improve loading performance -->
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link rel="preconnect" href="https://www.gstatic.com" crossorigin>
+    <link rel="preconnect" href="https://googleapis.com" crossorigin>
+    
+    <!-- Font Awesome for icons -->
+    <link href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.0.0/css/all.min.css" rel="stylesheet">
+    
+    <!-- PDF.js for PDF processing - Updated to latest stable version -->
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.min.js"></script>
+    <script>
+        // Configure PDF.js worker
+        if (typeof pdfjsLib !== 'undefined') {
+            pdfjsLib.GlobalWorkerOptions.workerSrc = 'https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.worker.min.js';
+        }
+    </script>
+    
+    <!-- Firebase SDK -->
+    <script src="https://www.gstatic.com/firebasejs/10.7.0/firebase-app-compat.js"></script>
+    <script src="https://www.gstatic.com/firebasejs/10.7.0/firebase-auth-compat.js"></script>
+    <script src="https://www.gstatic.com/firebasejs/10.7.0/firebase-firestore-compat.js"></script>
+    
+    <link rel="stylesheet" href="style.css">
+</head>
+<body>
+    <!-- Loading Overlay -->
+    <div class="loading-overlay hidden" id="loadingOverlay">
+        <div class="loading-content">
+            <div class="loading-spinner"></div>
+            <p id="loadingText">Initializing LegalEase AI...</p>
+        </div>
+    </div>
+
+    <!-- Voice Assistant Widget -->
+    <div class="voice-widget hidden" id="voiceWidget">
+        <div class="voice-header">
+            <div class="voice-status">
+                <i class="fas fa-volume-up" id="voiceIcon"></i>
+                <span id="voiceStatusText">Reading Red Flags</span>
+            </div>
+            <button class="voice-close" id="voiceClose">
+                <i class="fas fa-times"></i>
+            </button>
+        </div>
+        <div class="voice-content">
+            <div class="voice-progress">
+                <div class="voice-progress-bar">
+                    <div class="voice-progress-fill" id="voiceProgressFill"></div>
+                </div>
+                <div class="voice-current-text" id="voiceCurrentText">
+                    Preparing to read red flags...
+                </div>
+            </div>
+            <div class="voice-controls">
+                <button class="voice-btn" id="voicePlay">
+                    <i class="fas fa-play"></i>
+                </button>
+                <button class="voice-btn" id="voicePause">
+                    <i class="fas fa-pause"></i>
+                </button>
+                <button class="voice-btn" id="voiceStop">
+                    <i class="fas fa-stop"></i>
+                </button>
+                <button class="voice-btn" id="voiceReplay">
+                    <i class="fas fa-redo"></i>
+                </button>
+                <div class="voice-speed-control">
+                    <label for="voiceSpeed">Speed:</label>
+                    <select id="voiceSpeed" class="voice-speed-select">
+                        <option value="0.75">0.75x</option>
+                        <option value="1" selected>1x</option>
+                        <option value="1.25">1.25x</option>
+                        <option value="1.5">1.5x</option>
+                    </select>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- Authentication Container -->
+    <div class="auth-container" id="authContainer">
+        <!-- Language Selector (Top Right) -->
+        <div class="language-selector-top">
+            <select class="form-control" id="languageSelectorAuth">
+                <option value="en">English</option>
+                <option value="hi">हिंदी</option>
+                <option value="mr">मराठी</option>
+            </select>
+        </div>
+
+        <div class="auth-card">
+            <div class="auth-header">
+                <div class="logo-container">
+                    <div class="logo-icon">
+                        <i class="fas fa-balance-scale"></i>
+                    </div>
+                    <div class="logo-text">
+                        <h1>LegalEase AI</h1>
+                        <p class="tagline" data-i18n="tagline">Your AI-Powered Legal Assistant</p>
+                    </div>
+                </div>
+            </div>
+
+            <!-- Demo Button -->
+            <button class="btn btn--demo btn--full-width" id="demoBtn">
+                <i class="fas fa-rocket"></i>
+                <span data-i18n="tryDemo">Try Demo Mode</span>
+            </button>
+
+            <div class="auth-divider">
+                <span data-i18n="orLogin">OR LOGIN</span>
+            </div>
+
+            <!-- Login Form -->
+            <form class="auth-form" id="loginForm">
+                <div class="form-group">
+                    <input type="email" class="form-control" id="loginEmail" data-i18n-placeholder="emailPlaceholder" placeholder="Email" required>
+                </div>
+                <div class="form-group">
+                    <input type="password" class="form-control" id="loginPassword" data-i18n-placeholder="passwordPlaceholder" placeholder="Password" required>
+                </div>
+                <button type="submit" class="btn btn--primary btn--full-width">
+                    <span data-i18n="logIn">Log In</span>
+                </button>
+            </form>
+
+            <!-- Signup Form -->
+            <form class="auth-form hidden" id="signupForm">
+                <div class="form-group">
+                    <input type="text" class="form-control" id="signupName" data-i18n-placeholder="namePlaceholder" placeholder="Full Name" required>
+                </div>
+                <div class="form-group">
+                    <input type="email" class="form-control" id="signupEmail" data-i18n-placeholder="emailPlaceholder" placeholder="Email" required>
+                </div>
+                <div class="form-group">
+                    <input type="password" class="form-control" id="signupPassword" data-i18n-placeholder="passwordPlaceholder" placeholder="Password" required>
+                </div>
+                <button type="submit" class="btn btn--primary btn--full-width">
+                    <span data-i18n="signUp">Sign Up</span>
+                </button>
+            </form>
+
+            <div class="auth-switch">
+                <p id="switchToSignup">
+                    <span data-i18n="noAccount">Don't have an account?</span>
+                    <a href="#" id="signupLink" data-i18n="signUpLink">Sign up</a>
+                </p>
+                <p id="switchToLogin" class="hidden">
+                    <span data-i18n="haveAccount">Have an account?</span>
+                    <a href="#" id="loginLink" data-i18n="logInLink">Log in</a>
+                </p>
+            </div>
+
+            <!-- Error Message -->
+            <div class="auth-error hidden" id="authError">
+                <i class="fas fa-exclamation-triangle"></i>
+                <span class="error-text"></span>
+            </div>
+        </div>
+    </div>
+
+    <!-- Main Application -->
+    <div class="app-container hidden" id="appContainer">
+        <!-- Header -->
+        <header class="header">
+            <div class="container">
+                <div class="header-content">
+                    <div class="logo">
+                        <i class="fas fa-balance-scale"></i>
+                        <span>LegalEase AI</span>
+                    </div>
+                    <nav class="nav">
+                        <button class="nav-item active" data-section="dashboard" data-i18n="navDashboard">Dashboard</button>
+                        <button class="nav-item" data-section="upload" data-i18n="navUpload">Upload & Scan</button>
+                        <button class="nav-item" data-section="chat" data-i18n="navChat">Ask AI</button>
+                        <button class="nav-item" data-section="knowledge" data-i18n="navKnowledge">Knowledge Base</button>
+                    </nav>
+                    <div class="header-actions">
+                        <div class="language-selector">
+                            <select class="form-control" id="languageSelector">
+                                <option value="en">English</option>
+                                <option value="hi">हिंदी</option>
+                                <option value="mr">मराठी</option>
+                            </select>
+                        </div>
+                        <div class="user-menu">
+                            <span class="user-email" id="userEmail">user@example.com</span>
+                            <button class="user-avatar" id="userAvatar">
+                                <i class="fas fa-user"></i>
+                            </button>
+                            <div class="dropdown-menu hidden" id="userMenu">
+                                <button class="dropdown-item" id="logoutBtn">
+                                    <i class="fas fa-sign-out-alt"></i> 
+                                    <span data-i18n="logout">Logout</span>
+                                </button>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </header>
+
+        <!-- Main Content -->
+        <main class="main">
+            <!-- Dashboard Section -->
+            <section id="dashboard" class="section">
+                <div class="container">
+                    <div class="dashboard-header">
+                        <h1 data-i18n="welcomeTitle">Welcome to LegalEase AI!</h1>
+                        <p data-i18n="welcomeSubtitle">Comprehensive legal document analysis with AI-powered insights</p>
+                    </div>
+
+                    <div class="stats-grid">
+                        <div class="stat-card">
+                            <div class="stat-icon">
+                                <i class="fas fa-file-alt"></i>
+                            </div>
+                            <div class="stat-content">
+                                <h3>75,000+</h3>
+                                <p data-i18n="statsDocuments">Documents Analyzed</p>
+                            </div>
+                        </div>
+                        <div class="stat-card">
+                            <div class="stat-icon">
+                                <i class="fas fa-shield-alt"></i>
+                            </div>
+                            <div class="stat-content">
+                                <h3>98.5%</h3>
+                                <p data-i18n="statsAccuracy">Analysis Accuracy</p>
+                            </div>
+                        </div>
+                        <div class="stat-card">
+                            <div class="stat-icon">
+                                <i class="fas fa-exclamation-triangle"></i>
+                            </div>
+                            <div class="stat-content">
+                                <h3>45,000+</h3>
+                                <p data-i18n="statsRedFlags">Red Flags Detected</p>
+                            </div>
+                        </div>
+                        <div class="stat-card">
+                            <div class="stat-icon">
+                                <i class="fas fa-users"></i>
+                            </div>
+                            <div class="stat-content">
+                                <h3>12,000+</h3>
+                                <p data-i18n="statsUsers">Active Users</p>
+                            </div>
+                        </div>
+                    </div>
+
+                    <div class="features-grid">
+                        <div class="feature-card" data-section="upload">
+                            <div class="feature-icon">
+                                <i class="fas fa-search"></i>
+                            </div>
+                            <h3 data-i18n="featureScanning">Advanced Document Scanning</h3>
+                            <p data-i18n="featureScanningDesc">Complete PDF and text analysis with AI-powered red flag detection and legal compliance checking.</p>
+                            <button class="btn btn--primary" data-i18n="scanDocument">Scan Document</button>
+                        </div>
+                        <div class="feature-card" data-section="upload">
+                            <div class="feature-icon">
+                                <i class="fas fa-exclamation-triangle"></i>
+                            </div>
+                            <h3 data-i18n="featureRedFlag">Red Flag Analysis</h3>
+                            <p data-i18n="featureRedFlagDesc">Identify potentially unfair clauses, compliance issues, and legal risks with detailed explanations.</p>
+                            <button class="btn btn--primary" data-i18n="analyzeDocument">Analyze Document</button>
+                        </div>
+                        <div class="feature-card" data-section="chat">
+                            <div class="feature-icon">
+                                <i class="fas fa-gavel"></i>
+                            </div>
+                            <h3 data-i18n="featureLegalAI">Legal AI Assistant</h3>
+                            <p data-i18n="featureLegalAIDesc">Get expert legal advice based on Indian laws with contextual answers and recommendations.</p>
+                            <button class="btn btn--primary" data-i18n="askAI">Ask Legal AI</button>
+                        </div>
+                        <div class="feature-card" data-section="knowledge">
+                            <div class="feature-icon">
+                                <i class="fas fa-book"></i>
+                            </div>
+                            <h3 data-i18n="featureKnowledge">Knowledge Base</h3>
+                            <p data-i18n="featureKnowledgeDesc">Access comprehensive legal information, guides, and templates for various legal scenarios.</p>
+                            <button class="btn btn--primary" data-i18n="browseKnowledge">Browse Knowledge</button>
+                        </div>
+                    </div>
+
+                    <div class="process-steps">
+                        <h2 data-i18n="howItWorks">How LegalEase AI Works</h2>
+                        <div class="steps-grid">
+                            <div class="step-card">
+                                <div class="step-number">1</div>
+                                <div class="step-icon"><i class="fas fa-upload"></i></div>
+                                <h4 data-i18n="stepUpload">Upload Document</h4>
+                                <p data-i18n="stepUploadDesc">Upload PDF or text files</p>
+                            </div>
+                            <div class="step-card">
+                                <div class="step-number">2</div>
+                                <div class="step-icon"><i class="fas fa-cogs"></i></div>
+                                <h4 data-i18n="stepProcess">AI Processing</h4>
+                                <p data-i18n="stepProcessDesc">Complete text extraction and analysis</p>
+                            </div>
+                            <div class="step-card">
+                                <div class="step-number">3</div>
+                                <div class="step-icon"><i class="fas fa-flag"></i></div>
+                                <h4 data-i18n="stepDetect">Red Flag Detection</h4>
+                                <p data-i18n="stepDetectDesc">Identify legal risks and issues</p>
+                            </div>
+                            <div class="step-card">
+                                <div class="step-number">4</div>
+                                <div class="step-icon"><i class="fas fa-volume-up"></i></div>
+                                <h4 data-i18n="stepVoice">Voice Alert Reading</h4>
+                                <p data-i18n="stepVoiceDesc">Automatic voice alerts for red flags</p>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+            </section>
+
+            <!-- Upload Section -->
+            <section id="upload" class="section hidden">
+                <div class="container">
+                    <div class="upload-header">
+                        <h2 data-i18n="uploadTitle">Document Analysis & Red Flag Detection</h2>
+                        <p data-i18n="uploadSubtitle">Upload your legal document for comprehensive AI-powered analysis with voice alerts</p>
+                    </div>
+                    
+                    <div class="upload-area" id="uploadArea">
+                        <div class="upload-content">
+                            <i class="fas fa-cloud-upload-alt"></i>
+                            <h3 data-i18n="uploadDropTitle">Drop your document here</h3>
+                            <p data-i18n="uploadDropDesc">or click to browse files</p>
+                            <small data-i18n="uploadSupports">Supports PDF and TXT files up to 10MB</small>
+                        </div>
+                        <input type="file" id="fileInput" accept=".pdf,.txt" hidden>
+                    </div>
+
+                    <!-- Processing Status Messages -->
+                    <div class="processing-status hidden" id="processingStatus">
+                        <div class="status-message">
+                            <i class="fas fa-info-circle"></i>
+                            <span id="statusMessage">Processing your document...</span>
+                        </div>
+                    </div>
+
+                    <div class="analysis-progress hidden" id="analysisProgress">
+                        <div class="progress-container">
+                            <div class="progress-bar">
+                                <div class="progress-fill" id="progressFill"></div>
+                            </div>
+                            <div class="progress-steps">
+                                <div class="progress-step active" id="step1">
+                                    <i class="fas fa-file-upload"></i>
+                                    <span data-i18n="stepProcessing">Processing File</span>
+                                </div>
+                                <div class="progress-step" id="step2">
+                                    <i class="fas fa-search"></i>
+                                    <span data-i18n="stepExtracting">Extracting Text</span>
+                                </div>
+                                <div class="progress-step" id="step3">
+                                    <i class="fas fa-brain"></i>
+                                    <span data-i18n="stepAnalyzing">AI Analysis</span>
+                                </div>
+                                <div class="progress-step" id="step4">
+                                    <i class="fas fa-volume-up"></i>
+                                    <span data-i18n="stepVoiceReady">Voice Ready</span>
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+
+                    <div class="analysis-results hidden" id="analysisResults">
+                        <div class="results-header">
+                            <h3 data-i18n="analysisComplete">Document Analysis Complete - Voice Alerts Active</h3>
+                            <div class="results-actions">
+                                <button class="btn btn--outline btn--sm" id="downloadReport">
+                                    <i class="fas fa-download"></i>
+                                    <span data-i18n="downloadReport">Download Report</span>
+                                </button>
+                                <button class="btn btn--outline btn--sm" id="shareReport">
+                                    <i class="fas fa-share"></i>
+                                    <span data-i18n="shareReport">Share Report</span>
+                                </button>
+                                <button class="btn btn--primary btn--sm" id="toggleVoiceWidget">
+                                    <i class="fas fa-volume-up"></i>
+                                    <span data-i18n="showVoiceWidget">Show Voice Widget</span>
+                                </button>
+                            </div>
+                        </div>
+
+                        <div class="results-content">
+                            <!-- Executive Summary -->
+                            <div class="result-section">
+                                <div class="section-header">
+                                    <h4><i class="fas fa-clipboard-list"></i> <span data-i18n="executiveSummary">Executive Summary</span></h4>
+                                </div>
+                                <div class="summary-content" id="summaryContent">
+                                    <!-- Summary will be populated here -->
+                                </div>
+                            </div>
+
+                            <!-- Risk Assessment -->
+                            <div class="result-section">
+                                <div class="section-header">
+                                    <h4><i class="fas fa-tachometer-alt"></i> <span data-i18n="riskAssessment">Risk Assessment</span></h4>
+                                </div>
+                                <div class="risk-score-container" id="riskScoreContainer">
+                                    <!-- Risk score will be populated here -->
+                                </div>
+                            </div>
+
+                            <!-- Red Flags -->
+                            <div class="result-section">
+                                <div class="section-header">
+                                    <h4><i class="fas fa-exclamation-triangle"></i> <span data-i18n="redFlagsAlerts">Red Flags & Alerts</span></h4>
+                                </div>
+                                <div class="red-flags-container" id="redFlagsContainer">
+                                    <!-- Red flags will be populated here -->
+                                </div>
+                            </div>
+
+                            <!-- Legal Compliance -->
+                            <div class="result-section">
+                                <div class="section-header">
+                                    <h4><i class="fas fa-balance-scale"></i> <span data-i18n="legalCompliance">Legal Compliance Issues</span></h4>
+                                </div>
+                                <div class="compliance-container" id="complianceContainer">
+                                    <!-- Compliance issues will be populated here -->
+                                </div>
+                            </div>
+
+                            <!-- Recommendations -->
+                            <div class="result-section">
+                                <div class="section-header">
+                                    <h4><i class="fas fa-lightbulb"></i> <span data-i18n="recommendations">Recommended Actions</span></h4>
+                                </div>
+                                <div class="recommendations-container" id="recommendationsContainer">
+                                    <!-- Recommendations will be populated here -->
+                                </div>
+                            </div>
+
+                            <!-- Clause Analysis -->
+                            <div class="result-section">
+                                <div class="section-header">
+                                    <h4><i class="fas fa-list"></i> <span data-i18n="clauseAnalysis">Clause-by-Clause Analysis</span></h4>
+                                </div>
+                                <div class="clause-container" id="clauseContainer">
+                                    <!-- Clause analysis will be populated here -->
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+            </section>
+
+            <!-- Chat Section -->
+            <section id="chat" class="section hidden">
+                <div class="container">
+                    <div class="chat-header">
+                        <h2 data-i18n="chatTitle">Legal AI Assistant</h2>
+                        <p data-i18n="chatSubtitle">Get expert legal advice based on Indian laws</p>
+                    </div>
+                    
+                    <div class="chat-container">
+                        <div class="chat-messages" id="chatMessages">
+                            <div class="chat-message chat-message--ai">
+                                <div class="message-avatar">
+                                    <i class="fas fa-gavel"></i>
+                                </div>
+                                <div class="message-content">
+                                    <p data-i18n="chatWelcome">Hello! I'm your legal AI assistant. I can help you understand Indian laws, analyze contracts, and provide legal guidance. What legal question can I help you with today?</p>
+                                </div>
+                            </div>
+                        </div>
+                        
+                        <div class="chat-input-container">
+                            <div class="quick-questions">
+                                <button class="quick-question" data-question="What are tenant rights in rental agreements?">
+                                    <span data-i18n="quickQ1">Tenant Rights</span>
+                                </button>
+                                <button class="quick-question" data-question="How to file a consumer complaint?">
+                                    <span data-i18n="quickQ2">Consumer Complaint</span>
+                                </button>
+                                <button class="quick-question" data-question="Employment law basics in India">
+                                    <span data-i18n="quickQ3">Employment Law</span>
+                                </button>
+                            </div>
+                            <div class="chat-input">
+                                <input type="text" class="form-control" id="chatInput" data-i18n-placeholder="chatInputPlaceholder" placeholder="Ask your legal question...">
+                                <button class="btn btn--primary" id="sendBtn">
+                                    <i class="fas fa-paper-plane"></i>
+                                </button>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+            </section>
+
+            <!-- Knowledge Section -->
+            <section id="knowledge" class="section hidden">
+                <div class="container">
+                    <div class="knowledge-header">
+                        <h2 data-i18n="knowledgeTitle">Legal Knowledge Base</h2>
+                        <p data-i18n="knowledgeSubtitle">Comprehensive legal information and resources</p>
+                    </div>
+                    
+                    <div class="knowledge-search">
+                        <div class="search-container">
+                            <input type="text" class="form-control" id="knowledgeSearch" data-i18n-placeholder="knowledgeSearchPlaceholder" placeholder="Search legal topics, laws, and guides...">
+                            <i class="fas fa-search search-icon"></i>
+                        </div>
+                    </div>
+
+                    <div class="knowledge-categories">
+                        <div class="category-card" data-category="contracts">
+                            <div class="category-icon">
+                                <i class="fas fa-file-contract"></i>
+                            </div>
+                            <h4 data-i18n="categoryContracts">Contract Law</h4>
+                            <p data-i18n="categoryContractsDesc">Agreement formation, breach remedies, contract enforcement</p>
+                            <div class="category-count">150+ Resources</div>
+                        </div>
+                        <div class="category-card" data-category="rental">
+                            <div class="category-icon">
+                                <i class="fas fa-home"></i>
+                            </div>
+                            <h4 data-i18n="categoryRental">Rental Agreements</h4>
+                            <p data-i18n="categoryRentalDesc">Tenant rights, rent laws, security deposits, eviction</p>
+                            <div class="category-count">120+ Resources</div>
+                        </div>
+                        <div class="category-card" data-category="employment">
+                            <div class="category-icon">
+                                <i class="fas fa-briefcase"></i>
+                            </div>
+                            <h4 data-i18n="categoryEmployment">Employment Rights</h4>
+                            <p data-i18n="categoryEmploymentDesc">Salary laws, leave policies, termination procedures</p>
+                            <div class="category-count">200+ Resources</div>
+                        </div>
+                        <div class="category-card" data-category="consumer">
+                            <div class="category-icon">
+                                <i class="fas fa-shopping-cart"></i>
+                            </div>
+                            <h4 data-i18n="categoryConsumer">Consumer Rights</h4>
+                            <p data-i18n="categoryConsumerDesc">Product defects, service complaints, e-commerce disputes</p>
+                            <div class="category-count">90+ Resources</div>
+                        </div>
+                        <div class="category-card" data-category="property">
+                            <div class="category-icon">
+                                <i class="fas fa-building"></i>
+                            </div>
+                            <h4 data-i18n="categoryProperty">Property Laws</h4>
+                            <p data-i18n="categoryPropertyDesc">Ownership, registration, disputes, documentation</p>
+                            <div class="category-count">180+ Resources</div>
+                        </div>
+                        <div class="category-card" data-category="family">
+                            <div class="category-icon">
+                                <i class="fas fa-users"></i>
+                            </div>
+                            <h4 data-i18n="categoryFamily">Family Law</h4>
+                            <p data-i18n="categoryFamilyDesc">Marriage, divorce, custody, inheritance laws</p>
+                            <div class="category-count">75+ Resources</div>
+                        </div>
+                    </div>
+
+                    <div class="knowledge-results hidden" id="knowledgeResults">
+                        <!-- Search results will be populated here -->
+                    </div>
+                </div>
+            </section>
+        </main>
+    </div>
+
+    <script src="app.js"></script>
+</body>
+</html>
